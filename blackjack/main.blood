@@ -1,0 +1,504 @@
+namespace blackjack
+
+// derive = automatically implements traits for the type (like Rust's #[derive(...)] or Swift's protocols)
+// Eq = equality (used for comparing cards, suits, and ranks)
+// Copy = allows the type to be copied (like a value type in Swift)
+// Show = allows the type to be printed (like Debug in Rust)
+@derive(Copy, Eq, Show)
+pub enum Suit { Clubs, Diamonds, Hearts, Spades }
+
+@derive(Copy, Eq, Show)
+pub enum Rank {
+    Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten,
+    Jack, Queen, King, Ace
+}
+
+@derive(Copy, Eq, Show)
+pub struct Card {
+    pub suit: Suit
+    pub rank: Rank
+}
+
+pub fn Rank.value(rank: Rank) -> u64 {
+    match rank {
+        .Two => 2, .Three => 3, .Four => 4, .Five => 5,
+        .Six => 6, .Seven => 7, .Eight => 8, .Nine => 9,
+        .Ten | .Jack | .Queen | .King => 10,
+        .Ace => 11,
+    }
+}
+
+// a vec is a dynamic array (swift: [Card])
+pub fn deck() -> Vec<Card> {
+    let cards: Vec<Card> = []
+    let suits = [Suit.Clubs, Suit.Diamonds, Suit.Hearts, Suit.Spades]
+    let ranks = [
+        Rank.Two, Rank.Three, Rank.Four, Rank.Five, Rank.Six,
+        Rank.Seven, Rank.Eight, Rank.Nine, Rank.Ten, Rank.Jack,
+        Rank.Queen, Rank.King, Rank.Ace,
+    ]
+    for suit in suits {
+        for rank in ranks {
+            cards.push(Card { suit, rank })
+        }
+    }
+    cards
+}
+
+pub fn shuffled_deck(seed: u64) -> Vec<Card> {
+    let cards = deck()
+    let rng = std.rand.seeded(seed)
+    rng.shuffle(mut cards.view_of_mut())
+    cards
+}
+
+pub fn score(cards: [Card]) -> u64 {
+    let total: u64 = 0
+    let aces: u64 = 0
+    for card in cards {
+        total += card.rank.value()
+        if card.rank is .Ace { aces += 1 }
+    }
+    while total > 21 && aces > 0 {
+        total -= 10
+        aces -= 1
+    }
+    total
+}
+
+@derive(Copy, Eq)
+pub enum Phase { Playing, PlayerBlackjack, PlayerWins, DealerWins, Push }
+
+@derive(Copy, Eq)
+pub enum Action { Hit, Stand }
+
+pub struct Game {
+    pub deck: Vec<Card>
+    pub player: Vec<Card>
+    pub dealer: Vec<Card>
+    pub phase: Phase
+    pub balance: u64 = 5000
+    pub bet: u64 = 0
+}
+
+priv fn natural(cards: [Card]) -> bool {
+    cards.len() == 2 && score(cards) == 21
+}
+
+pub fn Game.deal(move cards: Vec<Card>) -> Game fails { NotFound } {
+    cards.reverse()
+    let g = Game { deck: move cards, player: [], dealer: [], phase: .Playing }
+    g.player.push(g.deck.pop()?)
+    g.dealer.push(g.deck.pop()?)
+    g.player.push(g.deck.pop()?)
+    g.dealer.push(g.deck.pop()?)
+    let player_natural = natural(g.player.view_of())
+    let dealer_natural = natural(g.dealer.view_of())
+    if player_natural && dealer_natural {
+        g.phase = .Push
+    } else if player_natural {
+        g.phase = .PlayerBlackjack
+    } else if dealer_natural {
+        g.phase = .DealerWins
+    }
+    g
+}
+
+pub fn Game.new(seed: u64) -> Game fails { NotFound } {
+    Game.deal(shuffled_deck(seed))?
+}
+
+pub fn Game.new_bet(seed: u64, balance: u64, bet: u64) -> Game fails { NotFound, std.Malformed } {
+    if balance > std.u64.MAX / 2 || bet == 0 || bet > balance || (bet < 500 && bet != balance) || (bet % 500 != 0 && bet != balance) {
+        fail std.Malformed { at: 0 }
+    }
+    let g = Game.new(seed)?
+    g.balance = balance - bet
+    g.bet = bet
+    g
+}
+
+pub fn Game.balance_after(g: Game) -> u64 {
+    match g.phase {
+        .Playing | .DealerWins => g.balance,
+        .PlayerWins => g.balance + g.bet * 2,
+        .Push => g.balance + g.bet,
+        .PlayerBlackjack => g.balance + g.bet * 2 + g.bet / 2 + g.bet % 2,
+    }
+}
+
+pub fn Game.hit(mut g: Game) fails { NotFound } {
+    if g.phase != .Playing { return }
+    g.player.push(g.deck.pop()?)
+    let total = score(g.player.view_of())
+    if total > 21 {
+        g.phase = .DealerWins
+    } else if total == 21 {
+        g.stand()?
+    }
+}
+
+pub fn Game.stand(mut g: Game) fails { NotFound } {
+    if g.phase != .Playing { return }
+    while score(g.dealer.view_of()) < 17 {
+        g.dealer.push(g.deck.pop()?)
+    }
+    let player = score(g.player.view_of())
+    let dealer = score(g.dealer.view_of())
+    if dealer > 21 || player > dealer {
+        g.phase = .PlayerWins
+    } else if dealer > player {
+        g.phase = .DealerWins
+    } else {
+        g.phase = .Push
+    }
+}
+
+pub fn Game.apply(mut g: Game, action: Action) fails { NotFound } {
+    match action {
+        .Hit => g.hit()?,
+        .Stand => g.stand()?,
+    }
+}
+
+pub fn replay(seed: u64, actions: [u8]) -> Game fails { NotFound, std.Malformed } {
+    replay_bet(seed, 5000, 0, actions)?
+}
+
+pub fn replay_bet(seed: u64, balance: u64, bet: u64, actions: [u8]) -> Game fails { NotFound, std.Malformed } {
+    if actions.len() > 52 { fail std.Malformed { at: 52 } }
+    let g = if bet == 0 {
+        let g = Game.new(seed)?
+        g.balance = balance
+        g
+    } else {
+        Game.new_bet(seed, balance, bet)?
+    }
+    for i in 0..actions.len() {
+        match actions[i] {
+            1 => g.apply(.Hit)?,
+            2 => g.apply(.Stand)?,
+            _ => fail std.Malformed { at: i },
+        }
+    }
+    g
+}
+
+priv fn Phase.code(p: Phase) -> str {
+    match p {
+        .Playing => "playing", .PlayerBlackjack => "blackjack",
+        .PlayerWins => "player", .DealerWins => "dealer", .Push => "push",
+    }
+}
+
+priv fn Phase.message(p: Phase) -> str {
+    match p {
+        .Playing => "Hit or stand?",
+        .PlayerBlackjack => "Blackjack! You win!",
+        .PlayerWins => "You win!",
+        .DealerWins => "Dealer wins.",
+        .Push => "Push: it's a tie.",
+    }
+}
+
+priv fn Card.code(c: Card) -> str {
+    let rank = match c.rank {
+        .Two => "2", .Three => "3", .Four => "4", .Five => "5",
+        .Six => "6", .Seven => "7", .Eight => "8", .Nine => "9",
+        .Ten => "10", .Jack => "J", .Queen => "Q", .King => "K", .Ace => "A",
+    }
+    let suit = match c.suit {
+        .Clubs => "C", .Diamonds => "D", .Hearts => "H", .Spades => "S",
+    }
+    let text = rank.clone()
+    text.push(suit)
+    text
+}
+
+priv fn cards_text(cards: [Card], hide_hole: bool) -> str {
+    let text = ""
+    for i in 0..cards.len() {
+        if i > 0 { text.push(",") }
+        if hide_hole && i == 1 { text.push("?") } else { text.push(cards[i].code()) }
+    }
+    text
+}
+
+priv fn Game.dealer_total(g: Game) -> u64 {
+    if g.phase is .Playing && g.dealer.len() > 0 {
+        g.dealer[0].rank.value()
+    } else {
+        score(g.dealer.view_of())
+    }
+}
+
+pub fn Game.render(g: Game) -> str {
+    let text = g.phase.code().clone()
+    text.push("|")
+    std.text.push_u64(mut text, score(g.player.view_of()))
+    text.push("|")
+    std.text.push_u64(mut text, g.dealer_total())
+    text.push("|")
+    text.push(cards_text(g.player.view_of(), false))
+    text.push("|")
+    text.push(cards_text(g.dealer.view_of(), g.phase is .Playing))
+    text.push("|")
+    text.push(g.phase.message())
+    text
+}
+
+pub fn Game.render_bet(g: Game) -> str {
+    let text = g.render()
+    text.push("|")
+    std.text.push_u64(mut text, g.balance_after())
+    text.push("|")
+    std.text.push_u64(mut text, g.bet)
+    text
+}
+
+priv fn write_report(text: str, mut output: [u8]) -> u64 {
+    let bytes = std.bytes.of_str(text)
+    if bytes.len() > output.len() { return 0 }
+    for i in 0..bytes.len() { output[i] = bytes[i] }
+    bytes.len()
+}
+
+@export("blackjack_web")
+pub fn blackjack_web(seed: u64, actions: [u8], mut output: [u8]) -> u64 {
+    let text = try {
+        replay(seed, actions)?.render()
+    } catch {
+        NotFound {} => "error|0|0|||Deck exhausted",
+        std.Malformed { .. } => "error|0|0|||Invalid action",
+    }
+    write_report(text, mut output)
+}
+
+@export("blackjack_wager")
+pub fn blackjack_wager(seed: u64, balance: u64, bet: u64, actions: [u8], mut output: [u8]) -> u64 {
+    let text = try {
+        if bet == 0 { fail std.Malformed { at: 0 } }
+        replay_bet(seed, balance, bet, actions)?.render_bet()
+    } catch {
+        NotFound {} => "error|0|0|||Deck exhausted|0|0",
+        std.Malformed { .. } => "error|0|0|||Invalid bet or action|0|0",
+    }
+    write_report(text, mut output)
+}
+
+priv fn card(rank: Rank) -> Card {
+    Card { suit: Suit.Spades, rank }
+}
+
+priv fn fixture(ranks: [Rank]) -> Game fails { NotFound } {
+    let cards: Vec<Card> = []
+    for i in 0..ranks.len() {
+        let suit = match i % 4 {
+            0 => Suit.Clubs, 1 => Suit.Diamonds, 2 => Suit.Hearts, _ => Suit.Spades,
+        }
+        cards.push(Card { suit, rank: ranks[i] })
+    }
+    Game.deal(move cards)?
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError, NotFound } {
+    let g = Game.new(42)?
+    std.sys.Stdio.write_out("Blackjack\nPlayer: ${cards_text(g.player.view_of(), false)} (${score(g.player.view_of())})\nDealer: ${cards_text(g.dealer.view_of(), g.phase is .Playing)} (${g.dealer_total()})\n${g.phase.message()}\n")?
+}
+
+// ---------------------------------------
+// # TESTS
+// ---------------------------------------
+
+test "deck has 52 distinct cards" {
+    let cards = deck()
+    assert cards.len() == 52
+    for i in 0..cards.len() {
+        for j in 0..i {
+            assert cards[i] != cards[j]
+        }
+    }
+}
+
+test "shuffled deck preserves every card" {
+    let cards = shuffled_deck(42)
+    let ordered = deck()
+    assert cards.len() == 52
+    for card in ordered {
+        assert cards.contains(card)
+    }
+    assert cards != ordered
+}
+
+test "same seed gives the same shuffled deck" {
+    assert shuffled_deck(42) == shuffled_deck(42)
+}
+
+test "different seeds give different shuffled decks" {
+    assert shuffled_deck(42) != shuffled_deck(99)
+}
+
+test "face cards are worth ten" {
+    assert score([card(.Jack), card(.Queen), card(.King)]) == 30
+}
+
+test "aces adjust to avoid busting" {
+    assert score([card(.Ace), card(.Nine)]) == 20
+    assert score([card(.Ace), card(.Ace), card(.Nine)]) == 21
+    assert score([card(.Ace), card(.Ace), card(.Nine), card(.King)]) == 21
+}
+
+test "empty hand scores zero" {
+    assert score([]) == 0
+}
+
+test "deal alternates cards and keeps the dealer hole hidden" {
+    let g = fixture([.Ten, .Seven, .Five, .Nine])?
+    assert g.player == [Card { suit: .Clubs, rank: .Ten }, Card { suit: .Hearts, rank: .Five }]
+    assert g.dealer == [Card { suit: .Diamonds, rank: .Seven }, Card { suit: .Spades, rank: .Nine }]
+    assert g.phase == .Playing
+    assert g.deck.len() == 0
+    assert g.render() == "playing|15|7|10C,5H|7D,?|Hit or stand?"
+}
+
+test "new round starts with two hands and 48 cards remaining" {
+    let g = Game.new(42)?
+    assert g.player.len() == 2
+    assert g.dealer.len() == 2
+    assert g.deck.len() == 48
+    assert g.player[0] != g.player[1]
+    assert g.player[0] != g.dealer[0]
+    assert g.player[0] != g.dealer[1]
+    assert g.player[1] != g.dealer[0]
+    assert g.player[1] != g.dealer[1]
+    assert g.dealer[0] != g.dealer[1]
+}
+
+test "player natural beats dealer 20 and ends the round" {
+    let g = fixture([.Ace, .Ten, .King, .Queen, .Two])?
+    assert g.phase == .PlayerBlackjack
+    assert g.render() == "blackjack|21|20|AC,KH|10D,QS|Blackjack! You win!"
+    g.hit()?
+    g.stand()?
+    assert g.deck.len() == 1
+    assert g.phase == .PlayerBlackjack
+}
+
+test "dealer natural wins and simultaneous naturals push" {
+    let dealer = fixture([.Ten, .Ace, .Eight, .King])?
+    assert dealer.phase == .DealerWins
+    let both = fixture([.Ace, .King, .Ten, .Ace])?
+    assert both.phase == .Push
+}
+
+test "hit draws one card and stand resolves against dealer" {
+    let g = fixture([.Ten, .Ten, .Five, .Seven, .Three, .King])?
+    g.hit()?
+    assert g.phase == .Playing
+    assert score(g.player.view_of()) == 18
+    assert g.deck.len() == 1
+    g.stand()?
+    assert g.phase == .PlayerWins
+    assert g.dealer.len() == 2
+    g.hit()?
+    assert g.deck.len() == 1
+}
+
+test "player bust ends without drawing for dealer" {
+    let g = fixture([.Ten, .Ten, .Eight, .Seven, .King])?
+    g.hit()?
+    assert score(g.player.view_of()) == 28
+    assert g.phase == .DealerWins
+    assert g.dealer.len() == 2
+    assert g.deck.len() == 0
+    g.stand()?
+    assert g.phase == .DealerWins
+}
+
+test "hit to 21 automatically stands and dealer can bust" {
+    let g = fixture([.Ten, .Ten, .Five, .Six, .Six, .King])?
+    g.hit()?
+    assert score(g.player.view_of()) == 21
+    assert score(g.dealer.view_of()) == 26
+    assert g.phase == .PlayerWins
+}
+
+test "dealer stands on hard 17 and soft 17" {
+    let hard = fixture([.Ten, .Ten, .Seven, .Seven, .King])?
+    hard.stand()?
+    assert hard.phase == .Push
+    assert hard.dealer.len() == 2
+    let soft = fixture([.Ten, .Ace, .Seven, .Six, .King])?
+    soft.stand()?
+    assert soft.phase == .Push
+    assert soft.dealer.len() == 2
+}
+
+test "dealer draws below 17 including soft 16" {
+    let g = fixture([.Ten, .Ace, .Seven, .Five, .Two])?
+    g.stand()?
+    assert score(g.dealer.view_of()) == 18
+    assert g.dealer.len() == 3
+    assert g.phase == .DealerWins
+}
+
+test "three-card 21 ties dealer 21 and dealer bust loses" {
+    let tied = fixture([.Seven, .Ten, .Seven, .Five, .Seven, .Six])?
+    tied.hit()?
+    assert score(tied.player.view_of()) == 21
+    assert score(tied.dealer.view_of()) == 21
+    assert tied.phase == .Push
+    let bust = fixture([.Ten, .Ten, .Eight, .Six, .King])?
+    bust.stand()?
+    assert bust.phase == .PlayerWins
+}
+
+test "replay is repeatable and browser export writes the report" {
+    let g = replay(42, [])?
+    assert g.render() == replay(42, [])?.render()
+    let bytes = Vec.filled(128, 0)
+    let n = blackjack_web(42, [], mut bytes.view_of_mut())
+    assert n > 0
+    assert std.text.from_utf8_slice(bytes.view_of()[0..n])? == g.render()
+    let short = Vec.filled(1, 0)
+    assert blackjack_web(42, [], mut short.view_of_mut()) == 0
+}
+
+test "browser export reports invalid actions" {
+    let bytes = Vec.filled(128, 0)
+    let n = blackjack_web(42, [3], mut bytes.view_of_mut())
+    assert std.text.from_utf8_slice(bytes.view_of()[0..n])? == "error|0|0|||Invalid action"
+}
+
+test "wager is deducted and ordinary wins return stake plus winnings" {
+    let g = Game.new_bet(42, 5000, 500)?
+    assert g.balance == 4500
+    assert g.bet == 500
+    assert g.balance_after() == 4500
+    g.phase = .PlayerWins
+    assert g.balance_after() == 5500
+    g.phase = .Push
+    assert g.balance_after() == 5000
+    g.phase = .DealerWins
+    assert g.balance_after() == 4500
+}
+
+test "natural blackjack pays three to two including half dollars" {
+    let g = fixture([.Ace, .Ten, .King, .Queen])?
+    g.balance = 4500
+    g.bet = 500
+    assert g.phase == .PlayerBlackjack
+    assert g.balance_after() == 5750
+    assert g.render_bet() == "blackjack|21|20|AC,KH|10D,QS|Blackjack! You win!|5750|500"
+}
+
+test "wager export rejects invalid bets and allows an all-in remainder" {
+    let bytes = Vec.filled(128, 0)
+    let n = blackjack_wager(42, 5000, 600, [], mut bytes.view_of_mut())
+    assert std.text.from_utf8_slice(bytes.view_of()[0..n])? == "error|0|0|||Invalid bet or action|0|0"
+    let n = blackjack_wager(42, 5000, 5500, [], mut bytes.view_of_mut())
+    assert std.text.from_utf8_slice(bytes.view_of()[0..n])? == "error|0|0|||Invalid bet or action|0|0"
+    let n = blackjack_wager(42, 250, 250, [], mut bytes.view_of_mut())
+    assert n > 0
+    assert std.text.from_utf8_slice(bytes.view_of()[0..n])?.ends_with("|0|250")
+}

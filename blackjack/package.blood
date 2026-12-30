@@ -1,0 +1,6 @@
+Package {
+    name: "blackjack"
+    version: "0.1.0"
+    entry: "blackjack.main"
+    ffi: Ffi { symbols: ["blackjack_web", "blackjack_wager"] }
+}

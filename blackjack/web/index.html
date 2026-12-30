@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blood Blackjack</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">One deck · One player · $50 in play chips</p>
+      <h1>Blood Blackjack</h1>
+      <p>Get as close to 21 as you can without going over. The dealer stands on all 17s.</p>
+    </header>
+    <div class="money" aria-label="Bankroll and wager">
+      <span class="bankroll-value">Bankroll <strong id="bankroll">$50.00</strong><span id="money-delta" aria-hidden="true"></span></span>
+      <span>Bet <strong id="wager">$5.00</strong></span>
+    </div>
+    <p id="last-transaction" class="transaction" data-kind="neutral">No bets placed yet.</p>
+    <section class="dealer-section" aria-labelledby="dealer-heading">
+      <h2 id="dealer-heading">Dealer <span id="dealer-total"></span></h2>
+      <div id="dealer-cards" class="cards" aria-label="Dealer cards"></div>
+      <div id="deck" class="deck" aria-hidden="true"><i></i><i></i><i></i><span>Deck</span></div>
+    </section>
+    <section aria-labelledby="player-heading">
+      <h2 id="player-heading">You <span id="player-total"></span></h2>
+      <div id="player-cards" class="cards" aria-label="Your cards"></div>
+    </section>
+    <p id="message" class="message" role="status" aria-live="polite">Loading the game...</p>
+    <div id="betting" class="actions" hidden>
+      <button id="minus" type="button" aria-label="Decrease bet by $5" disabled>− $5</button>
+      <button id="plus" type="button" aria-label="Increase bet by $5">+ $5</button>
+      <button id="deal" type="button">Deal</button>
+      <button id="reset" type="button" hidden>Start over with $50</button>
+    </div>
+    <div class="actions">
+      <button id="hit" type="button" disabled>Hit</button>
+      <button id="stand" type="button" disabled>Stand</button>
+      <button id="new" type="button" disabled>New round</button>
+    </div>
+  </main>
+  <div id="money-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+  <aside id="toast" class="toast" aria-label="Money notification" hidden>
+    <span id="toast-icon" class="toast-icon" aria-hidden="true"></span>
+    <div><strong id="toast-title"></strong><p id="toast-detail"></p></div>
+    <button id="toast-close" type="button" aria-label="Dismiss notification">×</button>
+  </aside>
+</body>
+</html>

@@ -12,6 +12,14 @@
     <header>
       <p class="eyebrow">One deck · One player · $50 in play chips</p>
       <h1>Blood Blackjack</h1>
+      <div id="toast-slot" class="toast-slot">
+        <p class="toast-hint">Blackjack pays 3:2 · Wins pay 1:1 · Ties return your bet</p>
+        <aside id="toast" class="toast" aria-label="Money notification" hidden>
+          <span id="toast-icon" class="toast-icon" aria-hidden="true"></span>
+          <div><strong id="toast-title"></strong><p id="toast-detail"></p></div>
+          <button id="toast-close" type="button" aria-label="Dismiss notification">×</button>
+        </aside>
+      </div>
       <p>Get as close to 21 as you can without going over. The dealer stands on all 17s.</p>
     </header>
     <div class="money" aria-label="Bankroll and wager">
@@ -42,10 +50,5 @@
     </div>
   </main>
   <div id="money-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
-  <aside id="toast" class="toast" aria-label="Money notification" hidden>
-    <span id="toast-icon" class="toast-icon" aria-hidden="true"></span>
-    <div><strong id="toast-title"></strong><p id="toast-detail"></p></div>
-    <button id="toast-close" type="button" aria-label="Dismiss notification">×</button>
-  </aside>
 </body>
 </html>

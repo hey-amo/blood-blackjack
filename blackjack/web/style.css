@@ -12,6 +12,9 @@ h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
 h2 span { color: #c7e4d3; font-weight: normal; }
 p { line-height: 1.5; }
 .eyebrow { color: #a6d2b8; margin: 0; }
+.toast-slot { display: grid; align-items: center; min-height: 4.5rem; margin: .3rem 0; }
+.toast-hint { margin: 0; color: #a6d2b8; font-size: .85rem; }
+.toast-slot.has-toast .toast-hint { display: none; }
 .money { display: flex; justify-content: space-between; gap: 1rem; margin: 1.25rem 0; padding: .8rem 1rem; border: 1px solid #426c56; border-radius: .75rem; color: #c7e4d3; }
 .money strong { display: block; color: #fff; font-size: 1.2rem; }
 .bankroll-value { position: relative; }
@@ -49,7 +52,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .deck.shuffling i:nth-child(1) { animation: shuffle-left .28s ease-in-out infinite alternate; }
 .deck.shuffling i:nth-child(2) { animation: shuffle-right .28s ease-in-out infinite alternate; }
 .deck.shuffling i:nth-child(3) { animation: shuffle-center .28s ease-in-out infinite alternate; }
-.toast { position: fixed; right: 1rem; bottom: 1rem; z-index: 2; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .7rem; width: min(calc(100% - 2rem), 23rem); padding: .8rem; border: 1px solid #587d68; border-radius: .75rem; background: #10261c; color: #f1f5ef; box-shadow: 0 12px 30px #0007; animation: toast-in .25s ease-out; }
+.toast { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: .7rem; width: min(100%, 25rem); padding: .65rem .8rem; border: 1px solid #587d68; border-radius: .75rem; background: #10261c; color: #f1f5ef; box-shadow: 0 8px 20px #0005; animation: toast-in .25s ease-out; }
 .toast[hidden] { display: none; }
 .toast[data-kind="in"] { border-color: #74d894; }
 .toast[data-kind="out"] { border-color: #e87882; }
@@ -64,7 +67,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes shuffle-left { to { transform: translateX(-18px) rotate(-14deg); } }
 @keyframes shuffle-right { to { transform: translateX(18px) rotate(14deg); } }
 @keyframes shuffle-center { to { transform: translateY(-7px); } }
-@keyframes toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @keyframes money-float { 0% { opacity: 0; transform: translateY(8px); } 20%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
 @keyframes money-in { 25% { color: #a5f3be; transform: scale(1.13); } }
 @keyframes money-out { 25% { color: #ffb2b7; transform: scale(.94); } }

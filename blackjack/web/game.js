@@ -174,6 +174,7 @@ async function start() {
   const betting = document.querySelector('#betting')
   const lastTransaction = document.querySelector('#last-transaction')
   const moneyDelta = document.querySelector('#money-delta')
+  const toastSlot = document.querySelector('#toast-slot')
   const toast = document.querySelector('#toast')
   const toastTitle = document.querySelector('#toast-title')
   const toastDetail = document.querySelector('#toast-detail')
@@ -188,6 +189,7 @@ async function start() {
   const hideToast = () => {
     clearTimeout(toastTimer)
     toast.hidden = true
+    toastSlot.classList.remove('has-toast')
   }
   const scheduleToast = () => {
     clearTimeout(toastTimer)
@@ -200,6 +202,7 @@ async function start() {
     toastDetail.textContent = event.detail
     toastIcon.textContent = event.kind === 'in' ? '↗' : event.kind === 'out' ? '↘' : '↔'
     toast.hidden = false
+    toastSlot.classList.add('has-toast')
     scheduleToast()
     moneyAnnouncement.textContent = `${event.title}. ${event.detail}`
   }
